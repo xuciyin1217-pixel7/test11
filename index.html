@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>經典貪吃蛇 - Pure JS</title>
+  <style>
+    body {
+      background-color: #1e1e24;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    h1 { margin-bottom: 8px; }
+    .score-board { font-size: 1.2rem; margin-bottom: 12px; color: #81C784; }
+    canvas {
+      background-color: #0f0f12;
+      border: 3px solid #4a4e69;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      border-radius: 8px;
+    }
+    .controls { margin-top: 15px; color: #a0a0a0; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+  <h1>經典貪吃蛇</h1>
+  <div class="score-board">得分：<span id="score">0</span></div>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <div class="controls">使用方向鍵 (↑ ↓ ← →) 或 WASD 控制 | 空格鍵重新開始</div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+
+    const gridSize = 20;
+    const tileCount = canvas.width / gridSize;
+
+    let score = 0;
+    let gameOver = false;
+    let changingDirection = false;
+
+    // 蛇的初始座標陣列
+    let snake = [{ x: 10, y: 10 }];
+    let dx = 1; // X 軸方向 (1: 右, -1: 左)
+    let dy = 0; // Y 軸方向 (1: 下, -1: 上)
+
+    let food = generateFood();
+
+    document.addEventListener('keydown', changeDirection);
+    let gameInterval = setInterval(gameLoop, 100); // 每 100ms 觸發一次
+
+    function gameLoop() {
+      if (gameOver) return;
+      changingDirection = false;
+
+      clearCanvas();
+      moveSnake();
+      checkCollision();
+      drawFood();
+      drawSnake();
+    }
+
+    function clearCanvas() {
+      ctx.fillStyle = '#0f0f12';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawSnake() {
+      snake.forEach((part, index) => {
+        ctx.fillStyle = index === 0 ? '#4CAF50' : '#81C784'; // 蛇頭顏色較深
+        ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+      });
+    }
+
+    function moveSnake() {
+      const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+      snake.unshift(head); // 新增蛇頭
+
+      // 判斷是否吃到食物
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        scoreEl.textContent = score;
+        food = generateFood();
+      } else {
+        snake.pop(); // 沒吃到食物時扣除尾巴
+      }
+    }
+
+    function generateFood() {
+      let newFood;
+      while (true) {
+        newFood = {
+          x: Math.floor(Math.random() * tileCount),
+          y: Math.floor(Math.random() * tileCount)
+        };
+        // 確保食物不生成在蛇身上
+        let onSnake = snake.some(part => part.x === newFood.x && part.y === newFood.y);
+        if (!onSnake) break;
+      }
+      return newFood;
+    }
+
+    function drawFood() {
+      ctx.fillStyle = '#FF5252';
+      ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 2, gridSize - 2);
+    }
+
+    function checkCollision() {
+      const head = snake[0];
+
+      // 撞牆判定
+      if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+        endGame();
+      }
+
+      // 撞自己身體判定
+      for (let i = 1; i < snake.length; i++) {
+        if (head.x === snake[i].x && head.y === snake[i].y) {
+          endGame();
+        }
+      }
+    }
+
+    function changeDirection(e) {
+      if (changingDirection) return;
+
+      const keyPressed = e.key.toLowerCase();
+      const goingUp = dy === -1, goingDown = dy === 1;
+      const goingRight = dx === 1, goingLeft = dx === -1;
+
+      if ((keyPressed === 'arrowleft' || keyPressed === 'a') && !goingRight) {
+        dx = -1; dy = 0; changingDirection = true;
+      } else if ((keyPressed === 'arrowup' || keyPressed === 'w') && !goingDown) {
+        dx = 0; dy = -1; changingDirection = true;
+      } else if ((keyPressed === 'arrowright' || keyPressed === 'd') && !goingLeft) {
+        dx = 1; dy = 0; changingDirection = true;
+      } else if ((keyPressed === 'arrowdown' || keyPressed === 's') && !goingUp) {
+        dx = 0; dy = 1; changingDirection = true;
+      } else if (e.key === ' ' && gameOver) {
+        resetGame();
+      }
+    }
+
+    function endGame() {
+      gameOver = true;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#FFF';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Game Over!', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.font = '16px sans-serif';
+      ctx.fillText('按下 [空白鍵] 重新開始', canvas.width / 2, canvas.height / 2 + 25);
+    }
+
+    function resetGame() {
+      snake = [{ x: 10, y: 10 }];
+      dx = 1; dy = 0;
+      score = 0;
+      scoreEl.textContent = score;
+      gameOver = false;
+      food = generateFood();
+    }
+  </script>
+</body>
+</html>
